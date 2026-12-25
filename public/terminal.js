@@ -49,9 +49,10 @@ const Terminals = (() => {
   let activeSide = null; // claude session shown in the side panel
 
   const inSide = (r) => r.mode === "claude";
-  // Scope: inside a project only its sessions show (dock tabs, side panel). Home shows all.
+  // Scope: each page shows only its own sessions (dock tabs, side panel).
+  // Inside a project: that project's sessions. Home: only sessions not tied to a project.
   let scope = null;
-  const inScope = (r) => !!r && (!scope || r.projectId === scope);
+  const inScope = (r) => !!r && (r.projectId || null) === scope;
   const lastSide = new Map(); // scope -> claude session that was open there when you left
   const running = (r) => r.status === "running";
 
@@ -87,7 +88,7 @@ const Terminals = (() => {
     const shells = [...records.values()].filter((r) => !inSide(r) && running(r) && inScope(r));
     countEl.textContent = shells.length;
     emptyEl.hidden = shells.length > 0;
-    emptyEl.firstChild.textContent = scope ? "No terminals in this project yet. Press " : "No terminals yet. Open one from a project, or press ";
+    emptyEl.firstChild.textContent = scope ? "No terminals in this project yet. Press " : "No terminals on this page. Project terminals stay in their project. Press ";
     renderSideHead();
     listeners.forEach((fn) => fn(event));
   }
