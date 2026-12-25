@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grove - agentic workflow</title>
+  <link rel="stylesheet" href="/vendor/xterm.css" />
+  <link rel="stylesheet" href="/vendor/cm/lib/codemirror.css" />
+  <link rel="stylesheet" href="/vendor/cm/addon/fold/foldgutter.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="fireflies" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#/" title="All projects">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3.5 18.5 L9.5 8.5 L13 14 L15.5 10.5 L20.5 18.5 Z" /></svg>
+        </span>
+        <span class="brand-name">GROVE<span class="brand-dot">•</span><span class="brand-sub">workflow</span></span>
+      </a>
+      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+      <div class="git-bar" id="git-bar" hidden>
+        <button class="git-btn" id="git-branch" type="button" aria-haspopup="listbox">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5.5" r="2.2" /><circle cx="6" cy="18.5" r="2.2" /><circle cx="17.5" cy="7.5" r="2.2" /><path d="M6 7.7v8.6M17.5 9.7c0 4-5.5 3.3-10.3 7" /></svg>
+          <span id="git-branch-name">main</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+        </button>
+        <button class="git-btn changes" id="git-changes" type="button" title="Changed files">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
+          <span id="git-changes-n">0 Changes</span>
+        </button>
+      </div>
+      <div class="top-actions">
+        <button class="find-btn" id="find-btn" type="button" title="Search files (⌘P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <span class="find-label">Search files</span> <kbd>⌘P</kbd>
+        </button>
+        <div class="status" id="status" title="Local server"><span class="dot"></span><span class="status-text">checking...</span></div>
+        <button class="icon-btn" id="pet-toggle" type="button" title="Show or hide Sprig">
+          <svg viewBox="0 0 24 24"><circle cx="7" cy="9" r="2" /><circle cx="12" cy="6.5" r="2" /><circle cx="17" cy="9" r="2" /><path d="M12 12c-3 0-5.5 2.6-5.5 5 0 1.6 1.3 2.5 2.8 2.5 1 0 1.7-.5 2.7-.5s1.7.5 2.7.5c1.5 0 2.8-.9 2.8-2.5 0-2.4-2.5-5-5.5-5z" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <aside class="rail" id="rail" aria-label="Pinned projects"></aside>
+
+    <main class="content" id="view"></main>
+
+    <aside class="side" id="side" aria-label="Claude Code session" hidden>
+      <div class="side-handle" id="side-handle" title="Drag to resize"></div>
+      <div class="side-head">
+        <span class="side-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v18" /><path d="M12 7c-3 0-5-2-5-2M12 7c3 0 5-2 5-2M12 12c-3.5 0-6-2.5-6-2.5M12 12c3.5 0 6-2.5 6-2.5M12 17c-4 0-7-3-7-3M12 17c4 0 7-3 7-3" /></svg>
+        </span>
+        <div class="side-titles">
+          <div class="side-title" id="side-title">Claude Code</div>
+          <div class="side-sub" id="side-sub"><i></i><span>Running</span></div>
+        </div>
+        <button class="icon-btn" id="side-stop" type="button" title="Stop session">
+          <svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" /></svg>
+        </button>
+        <button class="icon-btn" id="side-max" type="button" title="Maximize">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
+        <button class="icon-btn" id="side-close" type="button" title="Hide panel (session keeps running)">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="side-body" id="side-body"></div>
+    </aside>
+
+    <section class="dock" id="dock" aria-label="Terminals">
+      <div class="pet" id="pet" role="button" tabindex="0" aria-label="Sprig, your forest pet"></div>
+      <div class="dock-handle" id="dock-handle" title="Drag to resize"></div>
+      <div class="dock-bar">
+        <button class="dock-toggle" id="dock-toggle" type="button" title="Toggle terminals (Ctrl+\)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 9l3 3-3 3M12 15h5" /></svg>
+          Terminals <span class="dock-count" id="dock-count">0</span>
+        </button>
+        <div class="term-tabs" id="term-tabs" role="tablist"></div>
+        <button class="btn ghost small" id="term-new" type="button" title="New shell">+ shell</button>
+        <button class="icon-btn" id="dock-pos" type="button" title="Move terminals to the right" aria-label="Move terminals to the right">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" /><path id="dock-pos-mark" d="M15 4v16" /></svg>
+        </button>
+        <button class="icon-btn chevron" id="dock-chevron" type="button" title="Toggle terminals (Ctrl+\)">
+          <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg>
+        </button>
+      </div>
+      <div class="dock-body" id="term-body">
+        <p class="dock-empty" id="dock-empty">No terminals yet. Open one from a project, or press <kbd>+ shell</kbd>.</p>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dialog" id="project-dialog">
+    <form id="project-form" method="dialog">
+      <h2 id="dlg-title">Add project</h2>
+      <label class="field">Name
+        <input name="name" required maxlength="60" placeholder="My app" />
+      </label>
+      <label class="field">Folder
+        <input name="path" required maxlength="500" spellcheck="false" placeholder="~/projects/my-app" />
+      </label>
+      <div class="field-row">
+        <label class="field">Icon
+          <input name="icon" maxlength="8" placeholder="🌿 or AB" />
+        </label>
+        <label class="field">Group
+          <input name="group" list="group-list" maxlength="40" placeholder="none" />
+        </label>
+      </div>
+      <datalist id="group-list"></datalist>
+      <fieldset class="swatches" id="swatches"><legend>Color</legend></fieldset>
+      <label class="check"><input type="checkbox" name="pinned" /> Pin to sidebar</label>
+      <div class="dlg-actions">
+        <button class="btn ghost danger" id="dlg-delete" type="button">Delete</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="dlg-cancel" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="menu" id="menu" hidden></div>
+  <!-- ⌘P file finder -->
+  <dialog id="finder" class="finder" aria-label="Search files">
+    <div class="f-head">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+      <input id="f-input" type="text" placeholder="Search files by name..." autocomplete="off" spellcheck="false" aria-controls="f-list" />
+      <span class="f-scope" id="f-scope"></span>
+      <kbd>Esc</kbd>
+      <button class="f-x" id="f-close" type="button" title="Close" aria-label="Close">×</button>
+    </div>
+    <ul class="f-list" id="f-list" role="listbox"></ul>
+    <div class="f-foot">
+      <span id="f-count">0 / 0</span>
+      <span class="f-keys"><kbd>↑↓</kbd> navigate <kbd>Enter</kbd> open</span>
+    </div>
+  </dialog>
+
+  <!-- file editor popup -->
+  <dialog id="editor" class="editor" aria-labelledby="ed-title">
+    <header class="ed-head">
+      <button class="ed-icon" id="ed-back" type="button" title="Back to search (⌘P)" aria-label="Back to search">‹</button>
+      <span class="ed-title" id="ed-title"></span>
+      <span class="ed-dirty" id="ed-dirty" hidden title="Unsaved changes">●</span>
+      <span class="chip" id="ed-project"></span>
+      <button class="ed-icon" id="ed-x" type="button" title="Close (Esc)" aria-label="Close">×</button>
+    </header>
+    <div class="ed-host" id="ed-host"></div>
+    <footer class="ed-foot">
+      <span id="ed-chars">0 chars</span>
+      <span class="ed-hint"><kbd>⌘S</kbd> save</span>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="ed-close" type="button">Close</button>
+      <button class="btn primary" id="ed-save" type="button" disabled>✓ Save and close</button>
+    </footer>
+  </dialog>
+
+  <!-- git popover: at page level so it draws above the board, panels and dock -->
+  <div class="git-pop" id="git-pop" hidden></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-fit.js"></script>
+  <script src="/vendor/addon-webgl.js"></script>
+  <script src="/vendor/cm/lib/codemirror.js"></script>
+  <script src="/vendor/cm/mode/meta.js"></script>
+  <script src="/vendor/cm/addon/mode/loadmode.js"></script>
+  <script src="/vendor/cm/addon/mode/simple.js"></script>
+  <script src="/vendor/cm/addon/fold/foldcode.js"></script>
+  <script src="/vendor/cm/addon/fold/foldgutter.js"></script>
+  <script src="/vendor/cm/addon/fold/brace-fold.js"></script>
+  <script src="/vendor/cm/addon/fold/indent-fold.js"></script>
+  <script src="/vendor/cm/addon/fold/markdown-fold.js"></script>
+  <script src="/vendor/cm/addon/fold/xml-fold.js"></script>
+  <script src="/vendor/cm/addon/selection/active-line.js"></script>
+  <script src="terminal.js"></script>
+  <script src="pet.js"></script>
+  <script src="files.js"></script>
+  <script src="git.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

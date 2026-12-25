@@ -1,0 +1,18 @@
+{
+  "name": "grove-agentic-workflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cozy forest launcher for Terminal, Claude Code and cloud sessions",
+  "scripts": {
+    "start": "node server.js",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "codemirror": "^5.65.21",
+    "node-pty": "^1.1.0",
+    "ws": "^8.23.4"
+  }
+}
