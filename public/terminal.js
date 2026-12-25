@@ -211,7 +211,16 @@ const Terminals = (() => {
     Object.assign(v, { pane, term, fit, opened: false });
     views.set(id, v);
 
-    term.onData((data) => v.ws && v.ws.readyState === WebSocket.OPEN && v.ws.send(JSON.stringify({ type: "input", data })));
+    const send = (data) => v.ws && v.ws.readyState === WebSocket.OPEN && v.ws.send(JSON.stringify({ type: "input", data }));
+    term.onData(send);
+    // xterm sends a plain CR for Shift+Enter; Claude Code reads ESC+CR as "insert newline"
+    if (r.mode === "claude") {
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.key !== "Enter" || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return true;
+        if (e.type === "keydown") send("\x1b\r");
+        return false;
+      });
+    }
     term.onTitleChange((t) => {
       if (inSide(r)) t = t.replace(/^[^\p{L}\p{N}]+/u, ""); // Claude adds its own ✻/spinner glyph
       const rec = records.get(id);

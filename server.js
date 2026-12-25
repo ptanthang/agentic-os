@@ -253,6 +253,89 @@ async function handleGit(req, res, url) {
   }
 }
 
+// ---------- native folder picker (macOS) ----------
+// A warm JXA helper (pick-folder.jxa) keeps AppKit loaded so the dialog opens instantly.
+// If it is unavailable, fall back to a one-shot AppleScript `choose folder`.
+const { spawn } = require("node:child_process");
+const picker = { proc: null, ready: null, pending: null, busy: false };
+
+function startPicker() {
+  if (picker.proc) return picker.ready;
+  const proc = spawn("osascript", ["-l", "JavaScript", path.join(__dirname, "pick-folder.jxa")], { stdio: ["pipe", "pipe", "ignore"] });
+  picker.proc = proc;
+  let buf = "";
+  let onReady;
+  picker.ready = new Promise((resolve) => { onReady = resolve; });
+  proc.stdout.on("data", (chunk) => {
+    buf += chunk;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      let msg;
+      try { msg = JSON.parse(line); } catch { continue; }
+      if (msg.ready) { onReady(true); continue; }
+      const p = picker.pending;
+      picker.pending = null;
+      if (p) p.resolve(msg.path || null);
+    }
+  });
+  const dead = () => {
+    if (picker.proc !== proc) return;
+    picker.proc = null;
+    onReady(false);
+    const p = picker.pending;
+    picker.pending = null;
+    if (p) p.reject(new Error("Folder picker stopped"));
+  };
+  proc.on("exit", dead);
+  proc.on("error", dead);
+  proc.stdin.on("error", () => {}); // helper gone: handled by "exit"
+  return picker.ready;
+}
+
+function pickFolderOnce(from) {
+  return new Promise((resolve, reject) => {
+    const script = [
+      "on run argv",
+      "  activate",
+      "  return POSIX path of (choose folder with prompt \"Choose project folder\" default location (POSIX file (item 1 of argv)))",
+      "end run",
+    ].join("\n");
+    execFile("osascript", ["-e", script, from], { timeout: 10 * 60_000 }, (err, stdout, stderr) => {
+      if (err) return /-128/.test(stderr) ? resolve(null) : reject(new Error(stderr.trim() || err.message));
+      resolve(stdout.trim());
+    });
+  });
+}
+
+async function pickFolder(start) {
+  if (process.platform !== "darwin") throw new Error("Folder browsing is only supported on macOS");
+  if (picker.busy) throw new Error("A folder dialog is already open");
+  let from = os.homedir();
+  try { if (typeof start === "string" && start) from = resolveCwd(start); } catch {}
+  picker.busy = true;
+  try {
+    let chosen;
+    if (await startPicker()) {
+      chosen = await new Promise((resolve, reject) => {
+        picker.pending = { resolve, reject };
+        picker.proc.stdin.write(JSON.stringify({ start: from }) + "\n");
+      }).catch(() => pickFolderOnce(from));
+    } else {
+      chosen = await pickFolderOnce(from);
+    }
+    if (!chosen) return null;
+    let p = chosen.replace(/\/+$/, "") || "/";
+    const home = os.homedir();
+    if (p === home || p.startsWith(home + "/")) p = "~" + p.slice(home.length);
+    return p;
+  } finally {
+    picker.busy = false;
+  }
+}
+if (process.platform === "darwin") startPicker(); // warm up at boot
+
 // Files served from node_modules for the browser terminal.
 const VENDOR = {
   "/vendor/xterm.js": "node_modules/@xterm/xterm/lib/xterm.js",
@@ -276,6 +359,19 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/files" || url.pathname === "/api/file") return handleFiles(req, res, url);
   if (url.pathname === "/api/git" || url.pathname.startsWith("/api/git/")) return handleGit(req, res, url);
+
+  if (url.pathname === "/api/pick-folder") {
+    if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+    if (!sameOrigin(req) || !String(req.headers["content-type"]).startsWith("application/json")) {
+      return send(res, 403, { error: "Forbidden" });
+    }
+    try {
+      const body = await readBody(req);
+      return send(res, 200, { path: await pickFolder(body.start) });
+    } catch (err) {
+      return send(res, 400, { error: err.message });
+    }
+  }
 
   if (url.pathname === "/api/projects") {
     if (req.method === "GET") return send(res, 200, { projects: withStatus(loadProjects()) });

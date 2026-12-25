@@ -1,0 +1,38 @@
+// Long-lived native folder picker (JXA). server.js starts it once and keeps it warm,
+// so AppKit is already loaded when the user clicks Browse.
+// Protocol: one JSON line in ({ start }) -> one JSON line out ({ path } | { cancelled: true }).
+ObjC.import("AppKit");
+
+function run() {
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory); // no Dock icon
+  const stdin = $.NSFileHandle.fileHandleWithStandardInput;
+  const stdout = $.NSFileHandle.fileHandleWithStandardOutput;
+  const write = (obj) => stdout.writeData($(JSON.stringify(obj) + "\n").dataUsingEncoding($.NSUTF8StringEncoding));
+
+  write({ ready: true });
+  let buf = "";
+  for (;;) {
+    const data = stdin.availableData; // blocks until input
+    if (Number(data.length) === 0) return; // EOF: server went away
+    buf += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      let start = "";
+      try { start = JSON.parse(line).start || ""; } catch (e) {}
+      const panel = $.NSOpenPanel.openPanel;
+      panel.canChooseDirectories = true;
+      panel.canChooseFiles = false;
+      panel.allowsMultipleSelection = false;
+      panel.canCreateDirectories = true;
+      panel.message = "Choose project folder";
+      panel.prompt = "Choose";
+      if (start) panel.directoryURL = $.NSURL.fileURLWithPath(start);
+      app.activateIgnoringOtherApps(true);
+      const res = panel.runModal;
+      write(Number(res) === 1 /* NSModalResponseOK */ ? { path: panel.URL.path.js } : { cancelled: true });
+    }
+  }
+}

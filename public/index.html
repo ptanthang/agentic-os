@@ -100,9 +100,13 @@
       <label class="field">Name
         <input name="name" required maxlength="60" placeholder="My app" />
       </label>
-      <label class="field">Folder
-        <input name="path" required maxlength="500" spellcheck="false" placeholder="~/projects/my-app" />
-      </label>
+      <div class="field">
+        <label for="f-path">Folder</label>
+        <div class="path-row">
+          <input id="f-path" name="path" required maxlength="500" spellcheck="false" placeholder="~/projects/my-app" />
+          <button class="btn ghost" id="f-browse" type="button" title="Choose a folder on this computer">Browse…</button>
+        </div>
+      </div>
       <div class="field-row">
         <label class="field">Icon
           <input name="icon" maxlength="8" placeholder="🌿 or AB" />
@@ -119,6 +123,18 @@
         <span class="spacer"></span>
         <button class="btn ghost" id="dlg-cancel" type="button">Cancel</button>
         <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog confirm" id="confirm-dialog">
+    <form method="dialog">
+      <h2 id="cf-title"></h2>
+      <p id="cf-msg"></p>
+      <div class="dlg-actions">
+        <span class="spacer"></span>
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn primary" id="cf-ok" value="ok">OK</button>
       </div>
     </form>
   </dialog>

@@ -1,5 +1,4 @@
 // Grove page: projects dashboard, project view, sidebar and wiring to the terminal dock and pet.
-const CLOUD_URL = "https://claude.ai/code";
 const COLORS = ["moss", "fern", "mist", "bark", "mushroom", "berry", "sun"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -22,6 +21,9 @@ const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 const iconOf = (p) => p.icon || initials(p.name);
+// Nerd Font glyphs live in Private Use Areas; wrap them so CSS can size them like an icon, not a letter
+const NF_RE = /^[\uE000-\uF8FF\u{F0000}-\u{FFFFD}]$/u;
+const iconHtml = (p) => { const i = iconOf(p); return NF_RE.test(i) ? `<span class="nf">${esc(i)}</span>` : esc(i); };
 const findProject = (id) => state.projects.find((p) => p.id === id);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const groupColor = (name) => COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
@@ -41,8 +43,23 @@ const SVG = {
   archive: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5.5 8.5V18a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5" /><path d="M10 12.5h4" /></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></svg>',
   stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" /></svg>',
-  cloud: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18z" /></svg>',
 };
+
+// ---------- confirm popup (replaces window.confirm) ----------
+// ask({ title, message, ok, danger }) -> Promise<boolean>
+function ask({ title, message = "", ok = "OK", danger = false }) {
+  const dlg = $("#confirm-dialog");
+  const okBtn = $("#cf-ok");
+  $("#cf-title").textContent = title;
+  $("#cf-msg").textContent = message;
+  $("#cf-msg").hidden = !message;
+  okBtn.textContent = ok;
+  okBtn.classList.toggle("danger-fill", danger);
+  dlg.returnValue = "";
+  dlg.showModal();
+  okBtn.focus();
+  return new Promise((resolve) => dlg.addEventListener("close", () => resolve(dlg.returnValue === "ok"), { once: true }));
+}
 
 // ---------- toast ----------
 let toastTimer;
@@ -143,11 +160,6 @@ function chipsOf(p) {
 }
 
 function launch(action, p) {
-  if (action === "cloud") {
-    window.open(CLOUD_URL, "_blank", "noopener");
-    toast("Cloud session opened");
-    return;
-  }
   if (!state.server) return toast("Server offline. Run: pnpm start", true);
   if (p && p.exists === false) return toast(`Folder not found: ${p.path}`, true);
   Terminals.open({
@@ -191,7 +203,7 @@ function renderRail() {
     ${pinned.map((p) => {
       const n = aliveFor(p.id).length;
       return `<button class="rail-btn ${state.current === p.id ? "active" : ""}" data-id="${esc(p.id)}" title="${esc(p.name)}">
-        <span class="picon c-${p.color}">${esc(iconOf(p))}</span>${n ? `<span class="badge">${n}</span>` : ""}
+        <span class="picon c-${p.color}">${iconHtml(p)}</span>${n ? `<span class="badge">${n}</span>` : ""}
       </button>`;
     }).join("")}
     <button class="rail-btn add" data-add title="Add project">+</button>`;
@@ -309,7 +321,7 @@ function cardHtml(p) {
   return `
     <article class="pcard ${st.cls === "on" ? "is-active" : ""}" data-id="${esc(p.id)}" tabindex="0">
       <div class="pcard-top">
-        <div class="picon c-${p.color}">${esc(iconOf(p))}</div>
+        <div class="picon c-${p.color}">${iconHtml(p)}</div>
         <div class="pmeta">
           <h3>${esc(p.name)}</h3>
           <span class="pstatus ${st.cls}"><i></i>${st.text}</span>
@@ -358,7 +370,6 @@ function projectMenu(p) {
   return [
     { label: "Open terminal", run: () => launch("terminal", p) },
     { label: "Start Claude Code", run: () => launch("claude", p) },
-    { label: "Open cloud session", run: () => launch("cloud", p) },
     "-",
     { label: p.pinned ? "Unpin" : "Pin to sidebar", run: () => togglePin(p) },
     { label: "Edit project", run: () => openDialog(p) },
@@ -366,8 +377,9 @@ function projectMenu(p) {
   ];
 }
 
-function deleteProject(p) {
-  if (!confirm(`Remove "${p.name}" from Grove? Its folder is not touched.`)) return;
+async function deleteProject(p) {
+  const yes = await ask({ title: `Remove "${p.name}"?`, message: "It is removed from Grove only. Its folder is not touched.", ok: "Remove", danger: true });
+  if (!yes) return;
   state.projects = state.projects.filter((x) => x !== p);
   if (state.current === p.id) location.hash = "#/";
   persist(`Removed ${p.name}`);
@@ -390,7 +402,6 @@ function newSessionMenu(p) {
   return [
     { label: "Terminal", icon: SVG.terminal, hint: "1", run: () => launch("terminal", p) },
     { label: "Claude Code", icon: SVG.claude, hint: "2", run: () => launch("claude", p) },
-    { label: "Cloud session", icon: SVG.cloud, hint: "3", run: () => launch("cloud", p) },
   ];
 }
 
@@ -398,7 +409,7 @@ function renderProject(p) {
   view.innerHTML = `
     <div class="board-head">
       <button class="proj-switch" id="p-switch" data-menu type="button" title="Switch project">
-        <span class="picon c-${p.color}">${esc(iconOf(p))}</span>
+        <span class="picon c-${p.color}">${iconHtml(p)}</span>
         <span class="ps-name">${esc(p.name)}</span>
         ${SVG.chev}
       </button>
@@ -484,7 +495,6 @@ function renderSessions(p) {
         <div class="be-actions">
           <button class="btn ghost" data-new="terminal" type="button">${SVG.terminal} Terminal <kbd>1</kbd></button>
           <button class="btn ghost" data-new="claude" type="button">${SVG.claude} Claude Code <kbd>2</kbd></button>
-          <button class="btn ghost" data-new="cloud" type="button">${SVG.cloud} Cloud <kbd>3</kbd></button>
         </div>
       </div>`;
   }
@@ -586,6 +596,27 @@ function openDialog(p = null) {
   F.name.focus();
 }
 
+// Native folder picker runs on the server (browsers never expose a folder's full path)
+$("#f-browse").addEventListener("click", async () => {
+  const btn = $("#f-browse");
+  btn.disabled = true;
+  try {
+    const { path } = await api("/api/pick-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ start: F.path.value.trim() }),
+    });
+    if (!path) return; // cancelled
+    F.path.value = path;
+    if (!F.name.value.trim()) F.name.value = path.replace(/\/+$/, "").split("/").pop();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    F.path.focus();
+  }
+});
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = {
@@ -651,7 +682,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select, dialog, .xterm")) return;
   if (e.key === "/" && !state.current) { e.preventDefault(); return $("#search")?.focus(); }
   if (state.current) {
-    const action = { 1: "terminal", 2: "claude", 3: "cloud" }[e.key];
+    const action = { 1: "terminal", 2: "claude" }[e.key];
     if (action) launch(action, findProject(state.current));
   }
 });

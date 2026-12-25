@@ -45,7 +45,7 @@ Open http://127.0.0.1:4321.
 | `/` | Search projects |
 | `⌘P` | Search files, Enter opens the editor |
 | `⌘S` | In the editor: save |
-| `1` `2` `3` | In a project: new terminal, Claude Code, cloud session |
+| `1` `2` | In a project: new terminal, Claude Code |
 
 ## How it works
 
@@ -57,7 +57,6 @@ browser (public/)
   |     shell:  node-pty -> your $SHELL
   |     claude: node-pty -> $SHELL -> exec claude --session-id <uuid>   (new)
   |                                    exec claude --resume <uuid>       (after restart)
-  |- Cloud      -> opens https://claude.ai/code in a new tab
 ```
 
 Sessions run on the server, not in the page: closing or reloading the tab only detaches. A server restart ends running processes; Claude sessions then show under Finished and resume the same conversation via `claude --resume`. Shell sessions are not resumable after a restart.

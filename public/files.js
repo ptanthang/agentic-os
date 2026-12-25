@@ -275,15 +275,16 @@ const Files = (() => {
     }
   }
 
-  function closeEditor(force) {
-    if (!force && open && cm.getValue() !== open.saved && !confirm("Discard unsaved changes?")) return false;
+  async function closeEditor(force) {
+    if (!force && open && cm.getValue() !== open.saved &&
+        !(await ask({ title: "Discard unsaved changes?", message: `Your edits to ${open.path} will be lost.`, ok: "Discard", danger: true }))) return false;
     open = null;
     editor.close();
     return true;
   }
 
-  function back() {
-    if (closeEditor(false)) openFinder();
+  async function back() {
+    if (await closeEditor(false)) openFinder();
   }
 
   edSave.addEventListener("click", () => save(true));
