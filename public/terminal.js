@@ -433,7 +433,11 @@ const Terminals = (() => {
   let dockW = Number(localStorage.getItem("grove.dockW")) || 520;
   const fitWidth = (w, other) => Math.max(PANEL_MIN, Math.min(window.innerWidth - RAIL - BOARD_MIN - other, w));
   const clampSide = (w) => fitWidth(w, isRight() && dockOpen() ? dockW : 0);
-  const clampDock = (w) => fitWidth(w, sideOpen() ? sideW : 0);
+  // a maximized side panel has no board beside it and takes whatever the dock leaves
+  const sideMax = () => app.classList.contains("side-max");
+  const clampDock = (w) => sideOpen() && sideMax()
+    ? Math.max(PANEL_MIN, Math.min(window.innerWidth - RAIL - PANEL_MIN, w))
+    : fitWidth(w, sideOpen() ? sideW : 0);
   const applyWidths = () => {
     app.style.setProperty("--side-w", sideW + "px");
     app.style.setProperty("--dock-w", dockW + "px");
@@ -466,10 +470,17 @@ const Terminals = (() => {
   let dockH = Number(localStorage.getItem("grove.dockH")) || 340;
   const applyDockH = () => dock.style.setProperty("--dock-h", dockH + "px");
   applyDockH();
-  let dockStart = 0;
+  let dockStart = 0, dockSideStart = 0;
   const moveDock = (dx, dy) => {
     if (isRight()) {
-      dockW = clampDock(dockStart - dx);
+      if (sideOpen() && !sideMax()) {
+        // the dock's left edge is shared with the Claude panel: trade width with it first,
+        // then take from the board once the panel is at its minimum
+        dockW = Math.max(PANEL_MIN, Math.min(window.innerWidth - RAIL - BOARD_MIN - PANEL_MIN, dockStart - dx));
+        sideW = Math.max(PANEL_MIN, dockSideStart + dockStart - dockW);
+      } else {
+        dockW = clampDock(dockStart - dx);
+      }
       applyWidths();
     } else {
       dockH = Math.min(window.innerHeight - 200, Math.max(160, dockStart - dy));
@@ -478,12 +489,14 @@ const Terminals = (() => {
   };
   moveDock.begin = () => {
     dockStart = isRight() ? dockW : dockH;
+    dockSideStart = sideW;
     if (isRight()) { document.body.classList.add("resizing-x"); dock.classList.add("resizing"); }
   };
   dragResize(dockHandle, moveDock, () => {
     document.body.classList.remove("resizing-x");
     dock.classList.remove("resizing");
     localStorage.setItem(isRight() ? "grove.dockW" : "grove.dockH", isRight() ? dockW : dockH);
+    if (isRight()) localStorage.setItem("grove.sideW", sideW);
     refit();
   });
 
@@ -517,6 +530,7 @@ const Terminals = (() => {
   maxBtn.addEventListener("click", () => {
     const on = app.classList.toggle("side-max");
     maxBtn.title = on ? "Restore" : "Maximize";
+    reclamp(); // restoring brings the board back: fit both panels beside it again
     requestAnimationFrame(refit);
   });
 
