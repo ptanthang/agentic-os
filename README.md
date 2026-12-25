@@ -15,11 +15,11 @@ Cozy dark-forest dashboard for your agentic workflow: organize projects, open te
 ## Run
 
 ```bash
-npm install
+pnpm install
 ```
 
 ```bash
-npm start
+pnpm start
 ```
 
 Open http://127.0.0.1:4321.
@@ -69,6 +69,6 @@ Node has no built-in pseudo-terminal or WebSocket server, and browsers have no t
 - Colors and fonts: CSS variables at the top of `public/styles.css`
 - Font: JetBrains Mono Nerd Font (installed copy first, else bundled in `public/fonts/`, OFL license)
 - Projects: edit in the UI, or directly in `data/projects.json`
-- Port: `PORT=5000 npm start`
-- Claude command: `CLAUDE_CMD="claude --continue" npm start`
-- Data folder: `GROVE_DATA_DIR=data-preview npm start` keeps a second server (like a test preview) away from your real `data/` (projects and saved sessions)
+- Port: `PORT=5000 pnpm start`
+- Claude command: `CLAUDE_CMD="claude --continue" pnpm start`
+- Data folder: `GROVE_DATA_DIR=data-preview pnpm start` keeps a second server (like a test preview) away from your real `data/` (projects and saved sessions)

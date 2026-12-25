@@ -2,6 +2,7 @@
   "name": "grove-agentic-workflow",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.8.1",
   "description": "Cozy forest launcher for Terminal, Claude Code and cloud sessions",
   "scripts": {
     "start": "node server.js",

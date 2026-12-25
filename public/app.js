@@ -148,7 +148,7 @@ function launch(action, p) {
     toast("Cloud session opened");
     return;
   }
-  if (!state.server) return toast("Server offline. Run: npm start", true);
+  if (!state.server) return toast("Server offline. Run: pnpm start", true);
   if (p && p.exists === false) return toast(`Folder not found: ${p.path}`, true);
   Terminals.open({
     cwd: p ? p.path : "",
@@ -216,7 +216,7 @@ function renderHome() {
     return;
   }
   if (!state.server) {
-    view.innerHTML = `<div class="empty-state"><h2>The grove is asleep</h2><p>Start the local server, then reload this page.</p><code>npm start</code></div>`;
+    view.innerHTML = `<div class="empty-state"><h2>The grove is asleep</h2><p>Start the local server, then reload this page.</p><code>pnpm start</code></div>`;
     return;
   }
   view.innerHTML = `
