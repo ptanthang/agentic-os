@@ -17,7 +17,7 @@ const Terminals = (() => {
   const sideTitle = document.getElementById("side-title");
   const sideSub = document.getElementById("side-sub");
 
-  const THEME = {
+  const DARK = {
     background: "#1b1e1c",
     foreground: "#f3ecdc",
     cursor: "#a8bf98",
@@ -40,6 +40,30 @@ const Terminals = (() => {
     brightCyan: "#bcdccf",
     brightWhite: "#fbf6ea",
   };
+  const LIGHT = {
+    background: "#fbf9f4",
+    foreground: "#1f2621",
+    cursor: "#4c6e3f",
+    cursorAccent: "#fbf9f4",
+    selectionBackground: "rgba(76, 110, 63, 0.22)",
+    black: "#2c312d",
+    red: "#b4552f",
+    green: "#4f7a3a",
+    yellow: "#8f6a12",
+    blue: "#2f6a8a",
+    magenta: "#8e4f72",
+    cyan: "#2f7268",
+    white: "#8a8f85",
+    brightBlack: "#5b6259",
+    brightRed: "#c4643c",
+    brightGreen: "#5f8a48",
+    brightYellow: "#a87b12",
+    brightBlue: "#3f7ea0",
+    brightMagenta: "#a35f86",
+    brightCyan: "#3c857a",
+    brightWhite: "#3b443d",
+  };
+  const theme = () => (document.documentElement.dataset.theme === "light" ? LIGHT : DARK);
 
   const records = new Map(); // id -> session record from the server
   const views = new Map(); // id -> { tab, pane, term, fit, ws } for sessions shown here
@@ -209,7 +233,7 @@ const Terminals = (() => {
       cursorBlink: true,
       customGlyphs: true,
       macOptionIsMeta: true, // Option+B/F/D etc. send Meta, like Esc-prefixed keys
-      theme: THEME,
+      theme: theme(),
     });
     const fit = new window.FitAddon.FitAddon();
     term.loadAddon(fit);
@@ -598,5 +622,7 @@ const Terminals = (() => {
       if (!open && dock.contains(document.activeElement)) document.activeElement.blur();
     },
     onChange: (fn) => listeners.add(fn),
+    // re-read the page theme (html[data-theme]) and repaint every open terminal
+    applyTheme: () => { for (const v of views.values()) if (v.term) v.term.options.theme = theme(); },
   };
 })();

@@ -654,6 +654,22 @@ $("#dock-toggle").addEventListener("click", () => Terminals.toggle());
 $("#dock-chevron").addEventListener("click", () => Terminals.toggle());
 $("#term-new").addEventListener("click", () => launch("terminal", state.current && findProject(state.current)));
 
+// ---------- light / dark theme ----------
+// html[data-theme] is set before first paint by the inline script in index.html
+const setTheme = (t) => {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("grove.theme", t);
+  Terminals.applyTheme();
+};
+$("#theme-toggle").addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+// follow the system setting until you pick one yourself
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+  if (localStorage.getItem("grove.theme")) return;
+  document.documentElement.dataset.theme = e.matches ? "light" : "dark";
+  Terminals.applyTheme();
+});
+
 const petBtn = $("#pet-toggle");
 petBtn.classList.toggle("on", Pet.isVisible());
 petBtn.addEventListener("click", () => {
