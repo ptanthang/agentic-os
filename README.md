@@ -2,6 +2,8 @@
 
 Cozy dark-forest dashboard for your agentic workflow: organize projects, open terminals and Claude Code sessions inside the page, and keep Sprig the moss sprite company.
 
+![Grove project view with running sessions and the Claude Code panel open](docs/screenshot.png)
+
 ## Contents
 
 - [Run](#run)
