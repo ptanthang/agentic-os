@@ -38,7 +38,7 @@ const SVG = {
   list: '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" /></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3.5 18.5 L9.5 8.5 L13 14 L15.5 10.5 L20.5 18.5 Z" /></svg>',
   terminal: '<svg viewBox="0 0 24 24"><path d="M5 8l4 4-4 4" /><path d="M12 17h7" /></svg>',
-  claude: '<svg viewBox="0 0 24 24"><path d="M12 3v18" /><path d="M12 7c-3 0-5-2-5-2M12 7c3 0 5-2 5-2M12 12c-3.5 0-6-2.5-6-2.5M12 12c3.5 0 6-2.5 6-2.5M12 17c-4 0-7-3-7-3M12 17c4 0 7-3 7-3" /></svg>',
+  claude: '<svg viewBox="0 0 24 24"><path d="M10 4c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6z" stroke-linejoin="round" /><path d="M18 14.5c.3 1.6 1 2.3 2.5 2.5-1.5.2-2.2.9-2.5 2.5-.3-1.6-1-2.3-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" stroke-linejoin="round" /></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M14 6l4 4" /></svg>',
   archive: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5.5 8.5V18a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5" /><path d="M10 12.5h4" /></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></svg>',
@@ -443,12 +443,10 @@ function sessionCard(s, { archived = false } = {}) {
   const title = s.mode === "claude" && /^claude code$/i.test(s.title) ? "Claude Code" : s.title;
   return `
     <article class="scard ${s.mode} ${s.alive ? "running" : "done"} ${archived ? "archived" : ""} ${resumable ? "resumable" : ""} ${!archived && Terminals.activeSide() === s.id ? "selected" : ""}" data-sid="${esc(s.id)}" tabindex="0" title="${resumable ? "Click to resume this conversation" : ""}">
-      <span class="s-dot"></span>
       <div class="s-ico">${s.mode === "claude" ? SVG.claude : SVG.terminal}</div>
       <div class="s-meta">
         <h4>${esc(title)}</h4>
-        <em>${MODE_LABEL[s.mode]} · ${status}</em>
-        <time>${when}</time>
+        <span class="s-sub"><b>${MODE_LABEL[s.mode]}</b>${archived ? ` · ${status}` : ""} · <time>${when}</time></span>
       </div>
       <div class="s-actions">
         ${resumable ? `<button class="pin" data-sresume type="button" title="Resume conversation">${SVG.play}</button>` : ""}
@@ -457,7 +455,6 @@ function sessionCard(s, { archived = false } = {}) {
           ? `<button class="pin" data-sstop type="button" title="Stop session">${SVG.stop}</button>`
           : `<button class="pin" data-sarch type="button" title="Archive">${SVG.archive}</button>`}
       </div>
-      ${s.alive ? '<span class="s-rays" aria-hidden="true"></span>' : ""}
     </article>`;
 }
 

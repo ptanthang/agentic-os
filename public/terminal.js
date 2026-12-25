@@ -18,12 +18,12 @@ const Terminals = (() => {
   const sideSub = document.getElementById("side-sub");
 
   const THEME = {
-    background: "#1b2620",
+    background: "#1b1e1c",
     foreground: "#f3ecdc",
     cursor: "#a8bf98",
-    cursorAccent: "#1b2620",
+    cursorAccent: "#1b1e1c",
     selectionBackground: "rgba(168, 191, 152, 0.3)",
-    black: "#2a3a30",
+    black: "#2c312d",
     red: "#d58a6f",
     green: "#a8bf98",
     yellow: "#e3c98a",
@@ -31,7 +31,7 @@ const Terminals = (() => {
     magenta: "#c9a3b5",
     cyan: "#9fc7b8",
     white: "#e6dfcd",
-    brightBlack: "#5d6f62",
+    brightBlack: "#666c67",
     brightRed: "#e8a287",
     brightGreen: "#c2d9b1",
     brightYellow: "#f0dca5",
