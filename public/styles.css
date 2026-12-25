@@ -315,6 +315,8 @@ kbd { font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 6px; back
 }
 .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--moss-soft); }
 .chip.claude i { background: var(--mushroom); }
+.chip.waiting { color: #e3c98a; }
+.chip.waiting i { background: #e3c98a; }
 .muted { color: var(--text-faint); }
 .small { font-size: 12px; }
 
@@ -395,6 +397,11 @@ kbd { font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 6px; back
 .s-meta h4 { margin: 0; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-meta .s-sub { color: var(--text-faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-meta .s-sub b { color: var(--text-soft); font-weight: 500; }
+.abadge { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 16px; border: 1px solid currentColor; }
+.abadge.working { color: var(--moss-soft); }
+.abadge.waiting { color: #e3c98a; }
+.abadge.done { color: var(--text-faint); }
+.scard:has(.abadge.waiting) { box-shadow: inset 2px 0 0 #e3c98a; }
 .s-actions { display: flex; gap: 2px; align-self: center; opacity: 0; transition: opacity 0.15s; }
 .scard:hover .s-actions, .scard:focus-within .s-actions, .s-actions:has(.pin.on) { opacity: 1; }
 .s-actions .pin.on { opacity: 1; }
@@ -441,7 +448,7 @@ body.resizing-x .xterm { pointer-events: none; }
 .side-ico {
   display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0;
   border-radius: 10px; color: var(--mushroom);
-  background: rgba(201, 143, 110, 0.14); border: 1px solid rgba(201, 143, 110, 0.25);
+  background: var(--night); border: 1px solid var(--line);
 }
 .side-ico svg { width: 18px; height: 18px; }
 .side-titles { flex: 1; min-width: 0; }
@@ -534,6 +541,16 @@ body.resizing-x .xterm { pointer-events: none; }
 
 .pet.walking .p-body { animation: waddle 0.45s ease-in-out infinite; }
 .pet:hover .p-body { filter: brightness(1.08); }
+/* something happened in a session: a badge says "click me to go there" */
+.pet.has-target::after {
+  content: "!"; position: absolute; top: 2px; right: 4px;
+  width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  background: #e3c98a; color: var(--pine-800);
+  box-shadow: 0 0 0 2px var(--pine-800);
+  animation: twinkle 1.4s ease-in-out infinite;
+}
 
 @keyframes bob { 50% { transform: translateY(-2px) scaleY(1.02); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
@@ -554,6 +571,8 @@ body.resizing-x .xterm { pointer-events: none; }
   pointer-events: none;
 }
 .pet-sprite.flip + .pet-bubble { left: 28px; }
+.pet-bubble.link { pointer-events: auto; cursor: pointer; }
+.pet-bubble.link:hover { filter: brightness(0.96); text-decoration: underline; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- menu, dialog, toast ---------- */

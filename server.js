@@ -19,6 +19,10 @@ const CLAUDE_CMD = process.env.CLAUDE_CMD || "claude";
 // GROVE_DATA_DIR: keep a second server (e.g. a test preview) away from your real data
 const DATA_DIR = path.resolve(process.env.GROVE_DATA_DIR || path.join(__dirname, "data"));
 const DATA_FILE = path.join(DATA_DIR, "projects.json");
+// Claude Code hooks report each Claude session's state (working, waiting, done) back here.
+// The token keeps other local processes from faking it; it changes on every start.
+const HOOK_TOKEN = crypto.randomUUID();
+const HOOKS_FILE = path.join(DATA_DIR, "claude-hooks.json");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -353,6 +357,8 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, home: os.homedir(), platform: process.platform });
   }
 
+  if (url.pathname.startsWith("/api/hook/")) return handleHook(req, res, url);
+
   if (url.pathname === "/api/sessions" || url.pathname.startsWith("/api/sessions/")) {
     return handleSessions(req, res, url);
   }
@@ -427,7 +433,7 @@ function loadSessions() {
   try {
     const list = JSON.parse(fs.readFileSync(SESSIONS_FILE, "utf8")).sessions;
     // Anything marked running died with the previous server process.
-    return list.map((r) => (r.status === "running" ? { ...r, status: "ended", endedAt: r.endedAt || Date.now() } : r));
+    return list.map((r) => (r.status === "running" ? { ...r, status: "ended", endedAt: r.endedAt || Date.now(), agent: null, agentMsg: null } : r));
   } catch {
     return [];
   }
@@ -460,9 +466,53 @@ function claudeConversationExists(claudeId) {
 
 const TITLE_RE = /\x1b\][02];([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
 
+// Built-in Claude Code hooks, loaded with --settings: each event POSTs its JSON (stdin) to
+// /api/hook/<session>. UserPromptSubmit/PostToolUse = working, Notification = needs you
+// (permission prompt), Stop = turn finished.
+function writeHooksFile() {
+  const cmd = 'curl -s -m 2 -X POST -H "content-type: application/json" --data-binary @- "$GROVE_HOOK_URL" >/dev/null 2>&1 || true';
+  const hook = (matcher) => [{ ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: cmd, timeout: 5 }] }];
+  const settings = {
+    hooks: {
+      UserPromptSubmit: hook(),
+      PostToolUse: hook("*"),
+      Notification: hook(),
+      Stop: hook(),
+    },
+  };
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(HOOKS_FILE, JSON.stringify(settings, null, 2) + "\n");
+}
+writeHooksFile();
+
+const AGENT_BY_EVENT = { UserPromptSubmit: "working", PostToolUse: "working", Notification: "waiting", Stop: "done" };
+
+async function handleHook(req, res, url) {
+  const id = url.pathname.split("/")[3];
+  if (req.method !== "POST" || url.searchParams.get("t") !== HOOK_TOKEN) {
+    return send(res, 403, { error: "Forbidden" });
+  }
+  const r = findSession(id);
+  if (!r || r.mode !== "claude") return send(res, 404, { error: "No such session" });
+  let body = {};
+  try { body = await readBody(req, 200_000); } catch {}
+  const next = AGENT_BY_EVENT[body.hook_event_name];
+  if (!next) return send(res, 200, { ok: true });
+  // PostToolUse only matters to leave "waiting" (a permission was granted); the idle
+  // reminder Notification after Stop must not turn a finished turn into "needs input".
+  if (body.hook_event_name === "PostToolUse" && r.agent !== "waiting") return send(res, 200, { ok: true });
+  if (next === "waiting" && r.agent === "done") return send(res, 200, { ok: true });
+  r.agent = next;
+  r.agentMsg = next === "waiting" ? str(body.message, 200) || "Claude needs your input" : null;
+  r.agentAt = Date.now();
+  saveSessions();
+  return send(res, 200, { ok: true });
+}
+
 function startSession(r, { cols = 100, rows = 30 } = {}) {
   const cwd = resolveCwd(r.cwd);
   const env = { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor" };
+  if (r.mode === "claude") env.GROVE_HOOK_URL = `http://${HOST}:${PORT}/api/hook/${r.id}?t=${HOOK_TOKEN}`;
   delete env.CLAUDECODE; // let claude start even if this server was launched from a Claude session
   const shell = process.env.SHELL || "/bin/zsh";
   // zsh picks vi mode when an inherited $EDITOR/$VISUAL contains "vi" (e.g. nvim).
@@ -474,12 +524,14 @@ function startSession(r, { cols = 100, rows = 30 } = {}) {
   live.set(r.id, entry);
   r.status = "running";
   r.endedAt = null;
+  r.agent = null;
+  r.agentMsg = null;
 
   if (r.mode === "claude") {
     const resume = r.claudeId && claudeConversationExists(r.claudeId);
     if (!r.claudeId) r.claudeId = crypto.randomUUID();
     // exec: when Claude quits, the session ends
-    term.write(`exec ${CLAUDE_CMD} ${resume ? "--resume" : "--session-id"} ${r.claudeId}\r`);
+    term.write(`exec ${CLAUDE_CMD} --settings '${HOOKS_FILE.replace(/'/g, "'\\''")}' ${resume ? "--resume" : "--session-id"} ${r.claudeId}\r`);
   }
   console.log(`[session] ${r.id} ${r.mode} started in ${cwd} (pid ${term.pid})`);
 
@@ -505,6 +557,8 @@ function startSession(r, { cols = 100, rows = 30 } = {}) {
     live.delete(r.id);
     r.status = "ended";
     r.endedAt = Date.now();
+    r.agent = null;
+    r.agentMsg = null;
     saveSessions();
     for (const ws of entry.clients) if (ws.readyState === ws.OPEN) ws.close(1000, "exited");
   });

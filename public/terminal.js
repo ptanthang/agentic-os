@@ -96,6 +96,7 @@ const Terminals = (() => {
   const toPublic = (r) => ({
     id: r.id, projectId: r.projectId, mode: r.mode, alive: running(r), title: r.title,
     pinned: r.pinned, archived: r.archived, createdAt: r.createdAt, endedAt: r.endedAt,
+    agent: running(r) ? r.agent || null : null, agentMsg: r.agentMsg || null,
   });
   const list = () => [...records.values()].filter((r) => !r.archived).map(toPublic);
   const archivedFor = (projectId) =>
@@ -117,6 +118,10 @@ const Terminals = (() => {
       if (prev && running(prev) && !running(r)) {
         removeView(r.id);
         emit({ type: "exit", id: r.id, mode: r.mode, projectId: r.projectId });
+      }
+      // Claude hook state changed (working -> waiting / done): tell the page
+      if (prev && running(r) && r.agent !== prev.agent && (r.agent === "waiting" || r.agent === "done")) {
+        emit({ type: "agent", id: r.id, state: r.agent, msg: r.agentMsg, title: r.title, projectId: r.projectId });
       }
       if (!inSide(r) && running(r)) ensureTab(r.id);
       const v = views.get(r.id);
@@ -539,7 +544,7 @@ const Terminals = (() => {
   ro.observe(sideBody);
 
   // pick up sessions that ended or changed while not attached
-  setInterval(() => sync().catch(() => {}), 5000);
+  setInterval(() => sync().catch(() => {}), 3000);
 
   function setScope(projectId) {
     projectId = projectId || null;

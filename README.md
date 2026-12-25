@@ -33,6 +33,7 @@ Open http://127.0.0.1:4321.
 - Claude Code panel: local Claude sessions open on the right; drag its left edge to resize, maximize, hide (keeps running) or stop
 - File finder: `⌘P` fuzzy-searches the current project's files (all projects on the home page; uses `git ls-files`, so `.gitignore` is respected); Enter opens an editor popup with line numbers, syntax colors and folding, then Save and close (`⌘S`)
 - Git in the navbar: current branch (hover for path), a dropdown to search and switch branches, or create a new branch from the typed name (New branch); "N Changes" lists changed files, click one to edit it
+- Claude status and notifications: each Claude session shows working / needs input / done; when one finishes or waits on you, you get a macOS notification (allow it on first click; click it to jump to the session) and Sprig tells you
 - Persistent sessions: sessions keep running on the server when you reload; Claude sessions are saved and can be resumed (▶) after a server restart
 - Terminal dock: shell sessions as tabs, at the bottom (drag the top edge to resize) or on the right (drag the left edge); the panel button in the dock bar switches sides and the choice is remembered (narrow windows always use the bottom); ended sessions leave automatically
 - Sprig, the pet: wanders the dock, works while Claude runs, hops when a session starts, sleeps after 2 idle minutes, talks when clicked. Hide it with the paw button.
@@ -55,9 +56,11 @@ browser (public/)
   |- sessions   --GET/POST/PATCH /api/sessions-->   server.js -> data/sessions.json (Claude only)
   |- attach     --WebSocket /pty?id=<session>-->    live pty (output replayed on attach)
   |     shell:  node-pty -> your $SHELL
-  |     claude: node-pty -> $SHELL -> exec claude --session-id <uuid>   (new)
+  |     claude: node-pty -> $SHELL -> exec claude --settings data/claude-hooks.json --session-id <uuid>   (new)
   |                                    exec claude --resume <uuid>       (after restart)
 ```
+
+Claude status comes from Claude Code's own hooks: `data/claude-hooks.json` (written on start, loaded with `--settings`) POSTs each UserPromptSubmit, PostToolUse, Notification and Stop event to `/api/hook/<session>` with a per-start token. Your own hooks still run.
 
 Sessions run on the server, not in the page: closing or reloading the tab only detaches. A server restart ends running processes; Claude sessions then show under Finished and resume the same conversation via `claude --resume`. Shell sessions are not resumable after a restart.
 

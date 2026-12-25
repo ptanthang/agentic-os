@@ -1,6 +1,8 @@
 // Sprig: a little moss sprite who lives on the terminal dock.
 // States: idle (wanders, blinks), work (a Claude session is running),
 // happy (a session just started / you clicked), sleep (nothing running for a while).
+// When a Claude session finishes or needs input, Sprig remembers it: clicking Sprig
+// takes you there (needs-input sessions first, newest first).
 const Pet = (() => {
   const el = document.getElementById("pet");
   const SLEEP_AFTER = 2 * 60 * 1000;
@@ -65,6 +67,21 @@ const Pet = (() => {
   let sessions = [];
   let lastActive = Date.now();
   let moodTimer, bubbleTimer, walkTimer;
+  const pending = new Map(); // session id -> agent event, oldest first
+  let goHandler = null;
+
+  const nameOf = (ev) => (ev.title && !/^claude code$/i.test(ev.title) ? `"${ev.title.slice(0, 40)}"` : "Claude");
+  function syncTarget() {
+    el.classList.toggle("has-target", pending.size > 0);
+    el.title = pending.size ? `Go to ${nameOf(nextTarget())}` : "";
+  }
+  function nextTarget() {
+    const list = [...pending.values()];
+    return list.filter((e) => e.state === "waiting").pop() || list.pop();
+  }
+  function drop(id) {
+    if (pending.delete(id)) syncTarget();
+  }
 
   const state = () => mood || base;
   const render = () => { el.dataset.state = state(); };
@@ -76,8 +93,12 @@ const Pet = (() => {
     moodTimer = setTimeout(() => { mood = null; render(); }, ms);
   }
 
-  function say(text, ms = 3400) {
+  // ev: the session event this message is about; the bubble is then a link to it
+  let bubbleEv = null;
+  function say(text, ms = 3400, ev = null) {
     bubble.textContent = text;
+    bubbleEv = ev;
+    bubble.classList.toggle("link", !!ev);
     bubble.hidden = false;
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => (bubble.hidden = true), ms);
@@ -108,9 +129,16 @@ const Pet = (() => {
 
   function update(list = sessions) {
     sessions = list;
+    // forget events whose session ended or moved on (you answered, a new turn started)
+    for (const [id, ev] of pending) {
+      const s = list.find((x) => x.id === id);
+      if (!s || !s.alive || s.agent !== ev.state) pending.delete(id);
+    }
+    syncTarget();
     const alive = list.filter((s) => s.alive);
     if (alive.length) lastActive = Date.now();
-    if (alive.some((s) => s.mode === "claude")) base = "work";
+    // work only while Claude is mid-turn (hooks report it); waiting/done sessions rest
+    if (alive.some((s) => s.mode === "claude" && s.agent === "working")) base = "work";
     else base = Date.now() - lastActive > SLEEP_AFTER ? "sleep" : "idle";
     render();
   }
@@ -122,10 +150,27 @@ const Pet = (() => {
       say(ev.mode === "claude" ? "Claude is in the grove! ✻" : "Fresh shell, ready to go.");
     } else if (ev.type === "exit") {
       say("A session ended. All tidy.");
+    } else if (ev.type === "agent") {
+      setMood("happy", 1600);
+      pending.delete(ev.id); // re-add so it counts as newest
+      if (!ev.here) pending.set(ev.id, ev);
+      syncTarget();
+      const name = nameOf(ev);
+      const line = ev.state === "waiting" ? `${name} needs you!` : `${name} finished ✻`;
+      say(ev.here ? line : `${line} Click to go there.`, 8000, ev.here ? null : ev);
     }
   }
 
   function poke() {
+    const target = goHandler && nextTarget();
+    if (target) {
+      drop(target.id);
+      lastActive = Date.now();
+      setMood("happy", 900);
+      say(pending.size ? `This way! ${pending.size} more waiting.` : "This way!", 2200);
+      goHandler(target);
+      return;
+    }
     if (state() === "sleep") {
       lastActive = Date.now();
       update();
@@ -135,12 +180,23 @@ const Pet = (() => {
     }
     setMood("happy", 1100);
     const alive = sessions.filter((s) => s.alive);
-    const claude = alive.filter((s) => s.mode === "claude").length;
-    if (claude) say(`${claude} Claude session${claude > 1 ? "s" : ""} busy. I'm cheering!`);
+    const waiting = alive.filter((s) => s.agent === "waiting").length;
+    const claude = alive.filter((s) => s.mode === "claude" && s.agent === "working").length;
+    if (waiting) say(`${waiting} Claude session${waiting > 1 ? "s" : ""} waiting on you.`);
+    else if (claude) say(`${claude} Claude session${claude > 1 ? "s" : ""} busy. I'm cheering!`);
     else if (alive.length) say(`${alive.length} session${alive.length > 1 ? "s" : ""} humming along.`);
     else say(LINES[Math.floor(Math.random() * LINES.length)]);
   }
 
+  bubble.addEventListener("click", (e) => {
+    if (!bubbleEv || !goHandler) return;
+    e.stopPropagation(); // not a poke: go to the session this message is about
+    const ev = bubbleEv;
+    bubble.hidden = true;
+    bubbleEv = null;
+    drop(ev.id);
+    goHandler(ev);
+  });
   el.addEventListener("click", poke);
   el.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), poke()));
 
@@ -159,5 +215,9 @@ const Pet = (() => {
     setTimeout(() => say("Hi, I'm Sprig! Click me anytime.", 4500), 1200);
   }
 
-  return { update, react, say, setVisible, isVisible: () => !el.hidden };
+  return {
+    update, react, say, setVisible, isVisible: () => !el.hidden,
+    onGo: (fn) => (goHandler = fn), // fn(event): show that session
+    seen: drop, // you opened that session yourself
+  };
 })();

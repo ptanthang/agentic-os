@@ -154,6 +154,8 @@ function chipsOf(p) {
   const claude = alive.filter((s) => s.mode === "claude").length;
   const shells = alive.length - claude;
   const chips = [];
+  const waiting = alive.filter((s) => s.agent === "waiting").length;
+  if (waiting) chips.push(`<span class="chip waiting"><i></i>${waiting} needs input</span>`);
   if (claude) chips.push(`<span class="chip claude"><i></i>${claude} claude</span>`);
   if (shells) chips.push(`<span class="chip"><i></i>${plural(shells, "shell")}</span>`);
   return chips.join("") || '<span class="muted small">no active sessions</span>';
@@ -436,6 +438,12 @@ function renderProject(p) {
   renderSessions(p);
 }
 
+const AGENT_BADGE = {
+  working: '<span class="abadge working">working</span>',
+  waiting: '<span class="abadge waiting">needs input</span>',
+  done: '<span class="abadge done">done</span>',
+};
+
 function sessionCard(s, { archived = false } = {}) {
   const status = archived ? "Archived" : s.alive ? "Running" : "Finished";
   const when = s.alive ? `started ${relTime(s.createdAt)}` : `ended ${relTime(s.endedAt || s.createdAt)}`;
@@ -446,7 +454,7 @@ function sessionCard(s, { archived = false } = {}) {
       <div class="s-ico">${s.mode === "claude" ? SVG.claude : SVG.terminal}</div>
       <div class="s-meta">
         <h4>${esc(title)}</h4>
-        <span class="s-sub"><b>${MODE_LABEL[s.mode]}</b>${archived ? ` · ${status}` : ""} · <time>${when}</time></span>
+        <span class="s-sub">${AGENT_BADGE[s.agent] || ""}<b>${MODE_LABEL[s.mode]}</b>${archived ? ` · ${status}` : ""} · <time>${when}</time></span>
       </div>
       <div class="s-actions">
         ${resumable ? `<button class="pin" data-sresume type="button" title="Resume conversation">${SVG.play}</button>` : ""}
@@ -655,12 +663,52 @@ petBtn.addEventListener("click", () => {
 
 Terminals.onChange((ev) => {
   Pet.update(Terminals.list());
+  if (Terminals.activeSide()) Pet.seen(Terminals.activeSide());
+  // "here": you are already looking at that session, so Sprig just tells you
+  if (ev.type === "agent") Pet.react({ ...ev, here: !document.hidden && Terminals.activeSide() === ev.id });
   if (ev.type === "open" || ev.type === "exit") Pet.react(ev);
+  if (ev.type === "agent") notifyAgent(ev);
   renderRail();
   const p = state.current && findProject(state.current);
   if (p) renderSessions(p);
   else renderHomeBody();
 });
+
+// ---------- notifications (Claude finished / needs input) ----------
+// Browser Notification API: shows as a macOS notification. Skipped when you are already
+// looking at that session. Permission is asked on your first click (browsers want a gesture).
+if ("Notification" in window && Notification.permission === "default") {
+  document.addEventListener("click", () => Notification.requestPermission(), { once: true });
+}
+
+function notifyAgent(ev) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (!document.hidden && Terminals.activeSide() === ev.id) return;
+  const project = ev.projectId && findProject(ev.projectId);
+  const title = ev.title && !/^claude code$/i.test(ev.title) ? ev.title : "Claude Code";
+  const n = new Notification(ev.state === "waiting" ? `Needs input: ${title}` : `Done: ${title}`, {
+    body: [project && project.name, ev.state === "waiting" ? ev.msg : "Turn finished"].filter(Boolean).join(" - "),
+    tag: `grove-${ev.id}`,
+  });
+  n.onclick = () => {
+    window.focus();
+    goToSession(ev);
+    n.close();
+  };
+}
+
+// open the session an event is about: its project page, then the session itself
+function goToSession(ev) {
+  const project = ev.projectId && findProject(ev.projectId);
+  const hash = project ? `#/p/${encodeURIComponent(project.id)}` : "#/";
+  if (location.hash !== hash) {
+    location.hash = hash;
+    route(); // re-scope now (hashchange comes later), so the focus below sticks
+  }
+  Pet.seen(ev.id);
+  Terminals.focus(ev.id);
+}
+Pet.onGo(goToSession);
 
 // ---------- keyboard ----------
 // Ctrl+\ toggles the terminal dock from anywhere, terminals included (capture runs before
